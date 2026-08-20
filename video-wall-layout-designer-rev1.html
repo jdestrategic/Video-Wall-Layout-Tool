@@ -1,0 +1,1972 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Video Wall Layout Designer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#12161a;
+    --panel:#181e24;
+    --panel-alt:#1e252c;
+    --line:#2a323b;
+    --grid-line:rgba(94,224,197,0.07);
+    --grid-line-strong:rgba(94,224,197,0.14);
+    --text:#e7ecef;
+    --text-muted:#7c8894;
+    --text-dim:#54606b;
+    --accent:#5ee0c5;
+    --accent-soft:rgba(94,224,197,0.14);
+    --select:#f2b84b;
+    --select-soft:rgba(242,184,75,0.16);
+    --danger:#e2604f;
+    --radius:3px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:'Inter',sans-serif;
+    font-size:13px;
+    min-height:100vh;
+  }
+  .eyebrow{
+    font-family:'Space Grotesk',sans-serif;
+    font-size:10.5px;
+    letter-spacing:0.16em;
+    text-transform:uppercase;
+    color:var(--accent);
+    font-weight:600;
+  }
+  h1,h2,h3{font-family:'Space Grotesk',sans-serif;margin:0;font-weight:600;}
+  .mono{font-family:'JetBrains Mono',monospace;}
+  input,select,button{font-family:'Inter',sans-serif;}
+  input[type=number],input[type=text]{font-family:'JetBrains Mono',monospace;}
+
+  /* ---------- layout shell ---------- */
+  #app{display:flex;flex-direction:column;height:100vh;}
+
+  header{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:14px 22px;
+    border-bottom:1px solid var(--line);
+    background:linear-gradient(180deg,#161b20,#12161a);
+    flex-shrink:0;
+    gap:16px;
+    flex-wrap:wrap;
+  }
+  .brand{display:flex;flex-direction:column;gap:3px;}
+  .brand h1{font-size:18px;letter-spacing:0.01em;}
+  .brand .eyebrow{margin-bottom:1px;}
+
+  .header-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+
+  button{
+    cursor:pointer;
+    border:1px solid var(--line);
+    background:var(--panel-alt);
+    color:var(--text);
+    padding:8px 14px;
+    border-radius:var(--radius);
+    font-size:12.5px;
+    font-weight:500;
+    transition:border-color .15s,background .15s,color .15s;
+    white-space:nowrap;
+  }
+  button:hover{border-color:var(--accent);color:var(--accent);}
+  button.primary{
+    background:var(--accent);
+    color:#0d1013;
+    border-color:var(--accent);
+    font-weight:600;
+  }
+  button.primary:hover{background:#79e8d1;color:#0d1013;}
+  button.danger-outline{border-color:transparent;color:var(--text-dim);padding:4px 6px;font-size:11px;}
+  button.danger-outline:hover{color:var(--danger);border-color:var(--danger);}
+  button.dup-btn{border-color:transparent;color:var(--text-dim);padding:4px 6px;font-size:11px;}
+  button.dup-btn:hover{color:var(--accent);border-color:var(--accent);}
+  .row-actions{display:flex;gap:2px;flex-shrink:0;}
+  .swatch{
+    display:inline-block;
+    width:8px;height:8px;
+    border-radius:50%;
+    margin-right:7px;
+    flex-shrink:0;
+    vertical-align:middle;
+  }
+
+  .upload-btn{
+    display:inline-block;
+    cursor:pointer;
+    border:1px solid var(--line);
+    background:var(--panel-alt);
+    color:var(--text);
+    padding:7px 12px;
+    border-radius:var(--radius);
+    font-size:12px;
+    font-weight:500;
+  }
+  .upload-btn:hover{border-color:var(--accent);color:var(--accent);}
+  .logo-upload-row{display:flex;gap:8px;align-items:center;margin-bottom:8px;}
+  #logoPreviewWrap{
+    margin-top:2px;
+    padding:8px;
+    background:var(--panel-alt);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  #logoPreview{max-width:100%;max-height:56px;display:block;}
+
+  .swatch-btn{
+    width:18px;
+    height:18px;
+    border-radius:50%;
+    border:2px solid transparent;
+    cursor:pointer;
+    padding:0;
+  }
+  .swatch-btn:hover{border-color:var(--text-muted);}
+  .swatch-btn.active{border-color:var(--text);}
+  .field input[type=color]{
+    width:40px;
+    height:32px;
+    padding:2px;
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    background:var(--panel-alt);
+    cursor:pointer;
+    flex-shrink:0;
+  }
+  button:disabled{opacity:0.35;cursor:not-allowed;}
+  button:disabled:hover{border-color:var(--line);color:var(--text);}
+
+  main{
+    flex:1;
+    display:flex;
+    min-height:0;
+  }
+
+  .sidebar{
+    width:290px;
+    flex-shrink:0;
+    background:var(--panel);
+    border-right:1px solid var(--line);
+    overflow-y:auto;
+    padding:18px 16px 40px;
+    display:flex;
+    flex-direction:column;
+    gap:22px;
+  }
+  .sidebar.right{
+    border-right:none;
+    border-left:1px solid var(--line);
+  }
+
+  .section-label{
+    font-family:'Space Grotesk',sans-serif;
+    font-size:10.5px;
+    letter-spacing:0.14em;
+    text-transform:uppercase;
+    color:var(--text-muted);
+    margin-bottom:10px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+  }
+
+  .field{margin-bottom:10px;}
+  .field label{
+    display:block;
+    font-size:11px;
+    color:var(--text-muted);
+    margin-bottom:4px;
+  }
+  .field input, .field select{
+    width:100%;
+    background:var(--panel-alt);
+    border:1px solid var(--line);
+    color:var(--text);
+    padding:7px 8px;
+    border-radius:var(--radius);
+    font-size:12.5px;
+  }
+  .field input:focus, .field select:focus{outline:none;border-color:var(--accent);}
+  .field-row{display:flex;gap:8px;}
+  .field-row .field{flex:1;margin-bottom:10px;}
+
+  .toggle-row{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    margin-bottom:12px;
+    font-size:12px;
+    color:var(--text-muted);
+  }
+  .toggle-row input{accent-color:var(--accent);}
+
+  .mode-switch{
+    display:flex;
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    overflow:hidden;
+    margin-bottom:14px;
+  }
+  .mode-switch button{
+    flex:1;
+    border:none;
+    border-radius:0;
+    background:var(--panel-alt);
+    font-size:11.5px;
+  }
+  .mode-switch button.active{background:var(--accent-soft);color:var(--accent);font-weight:600;}
+
+  .divider{height:1px;background:var(--line);margin:4px 0;}
+
+  /* window list */
+  .win-list{display:flex;flex-direction:column;gap:6px;}
+  .win-row{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:8px 10px;
+    background:var(--panel-alt);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    cursor:pointer;
+  }
+  .win-row:hover{border-color:var(--accent-soft);}
+  .win-row.selected{border-color:var(--select);background:var(--select-soft);}
+  .win-row .win-name{font-size:12px;font-weight:500;}
+  .win-row .win-meta{font-size:10.5px;color:var(--text-muted);margin-top:2px;}
+  .win-row-main{display:flex;flex-direction:column;gap:0;}
+
+  .empty-hint{
+    font-size:11.5px;
+    color:var(--text-dim);
+    padding:14px 10px;
+    border:1px dashed var(--line);
+    border-radius:var(--radius);
+    text-align:center;
+    line-height:1.5;
+  }
+
+  /* presets */
+  .preset-row{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:8px 10px;
+    background:var(--panel-alt);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    margin-bottom:6px;
+    cursor:pointer;
+  }
+  .preset-row:hover{border-color:var(--accent-soft);}
+  .preset-row.active{border-color:var(--accent);background:var(--accent-soft);}
+  .preset-row .preset-name{font-size:12px;font-weight:500;}
+  .preset-row .preset-meta{font-size:10.5px;color:var(--text-muted);margin-top:2px;}
+  .preset-actions{display:flex;gap:4px;flex-shrink:0;}
+  .preset-rename-input{
+    width:100%;
+    background:var(--panel);
+    border:1px solid var(--accent);
+    color:var(--text);
+    padding:5px 7px;
+    border-radius:var(--radius);
+    font-size:12px;
+    font-family:'Inter',sans-serif;
+  }
+  .preset-rename-input:focus{outline:none;}
+
+  /* ---------- canvas ---------- */
+  .canvas-wrap{
+    flex:1;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    padding:30px;
+    position:relative;
+    min-width:0;
+    background:
+      radial-gradient(circle at 50% 0%, rgba(94,224,197,0.04), transparent 60%);
+  }
+
+  .canvas-frame{
+    position:relative;
+    display:inline-block;
+  }
+
+  .wall-canvas{
+    position:relative;
+    background:#0d1013;
+    border:1px solid var(--line);
+    box-shadow:0 0 0 1px rgba(94,224,197,0.06), 0 30px 60px -20px rgba(0,0,0,0.6);
+    background-image:
+      linear-gradient(var(--grid-line-strong) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-line-strong) 1px, transparent 1px),
+      linear-gradient(var(--grid-line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+    background-position:-1px -1px;
+    overflow:hidden;
+  }
+
+  /* corner ticks around the wall, like a technical drawing */
+  .tick{
+    position:absolute;
+    width:10px;
+    height:10px;
+    border-color:var(--accent);
+    opacity:0.55;
+  }
+  .tick.tl{top:-1px;left:-1px;border-top:1.5px solid var(--accent);border-left:1.5px solid var(--accent);}
+  .tick.tr{top:-1px;right:-1px;border-top:1.5px solid var(--accent);border-right:1.5px solid var(--accent);}
+  .tick.bl{bottom:-1px;left:-1px;border-bottom:1.5px solid var(--accent);border-left:1.5px solid var(--accent);}
+  .tick.br{bottom:-1px;right:-1px;border-bottom:1.5px solid var(--accent);border-right:1.5px solid var(--accent);}
+
+  .dim-label{
+    position:absolute;
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px;
+    color:var(--text-muted);
+    letter-spacing:0.03em;
+    white-space:nowrap;
+  }
+  .dim-w{bottom:-24px;left:50%;transform:translateX(-50%);}
+  .dim-h{
+    left:-14px;
+    top:50%;
+    transform:translateY(-50%) rotate(-90deg);
+    transform-origin:center;
+  }
+
+  .win-block{
+    position:absolute;
+    background:rgba(94,224,197,0.07);
+    border:1px solid rgba(94,224,197,0.55);
+    border-radius:2px;
+    cursor:grab;
+    display:flex;
+    align-items:flex-start;
+    justify-content:flex-start;
+    padding:6px 8px;
+    user-select:none;
+    min-width:2px;
+    min-height:2px;
+  }
+  .win-block.selected{
+    background:rgba(242,184,75,0.10);
+    border-color:var(--select);
+    z-index:5;
+  }
+  .win-block:active{cursor:grabbing;}
+  .win-label{
+    font-size:11px;
+    font-weight:600;
+    color:var(--text);
+    line-height:1.3;
+    pointer-events:none;
+    overflow:hidden;
+  }
+  .win-label .res{
+    display:block;
+    font-family:'JetBrains Mono',monospace;
+    font-weight:400;
+    font-size:9.5px;
+    color:var(--text-muted);
+    margin-top:2px;
+  }
+
+  .bracket{position:absolute;width:9px;height:9px;pointer-events:none;opacity:0.9;}
+  .bracket.tl{top:-1px;left:-1px;border-top:1.5px solid var(--accent);border-left:1.5px solid var(--accent);}
+  .bracket.tr{top:-1px;right:-1px;border-top:1.5px solid var(--accent);border-right:1.5px solid var(--accent);}
+  .bracket.bl{bottom:-1px;left:-1px;border-bottom:1.5px solid var(--accent);border-left:1.5px solid var(--accent);}
+  .bracket.br{bottom:-1px;right:-1px;border-bottom:1.5px solid var(--accent);border-right:1.5px solid var(--accent);}
+  .win-block.selected .bracket{border-color:var(--select);}
+
+  .resize-handle{
+    position:absolute;
+    right:-5px;
+    bottom:-5px;
+    width:12px;
+    height:12px;
+    background:var(--panel);
+    border:1.5px solid var(--accent);
+    border-radius:2px;
+    cursor:nwse-resize;
+  }
+  .win-block.selected .resize-handle{border-color:var(--select);background:var(--select-soft);}
+
+  .canvas-caption{
+    margin-top:30px;
+    font-size:11px;
+    color:var(--text-dim);
+    text-align:center;
+    max-width:520px;
+    line-height:1.6;
+  }
+
+  .stat-line{
+    display:flex;
+    justify-content:space-between;
+    font-size:11.5px;
+    color:var(--text-muted);
+    padding:3px 0;
+  }
+  .stat-line span:last-child{color:var(--text);font-family:'JetBrains Mono',monospace;}
+
+  ::-webkit-scrollbar{width:9px;height:9px;}
+  ::-webkit-scrollbar-track{background:transparent;}
+  ::-webkit-scrollbar-thumb{background:var(--line);border-radius:5px;}
+  ::-webkit-scrollbar-thumb:hover{background:var(--accent-soft);}
+
+  @media (max-width:980px){
+    main{flex-direction:column;overflow-y:auto;}
+    .sidebar{width:100%;border-right:none;border-bottom:1px solid var(--line);}
+    .sidebar.right{border-left:none;}
+    .canvas-wrap{padding:20px;}
+  }
+
+  .visually-hidden{position:absolute;left:-9999px;}
+</style>
+</head>
+<body>
+
+<div id="app">
+
+  <header>
+    <div class="brand">
+      <span class="eyebrow">Signal Layout / Programming Scope Tool</span>
+      <h1>Video Wall Layout Designer</h1>
+    </div>
+    <div class="header-actions">
+      <span class="mono" id="presetCount" style="color:var(--text-dim);font-size:11.5px;"></span>
+      <label class="upload-btn" for="importLayoutInput" title="Load a previously exported layout file">Import layout</label>
+      <input type="file" id="importLayoutInput" accept="application/json,.json" class="visually-hidden">
+      <button id="exportLayoutBtn" title="Save wall, windows, presets and job info to a file">Export layout file</button>
+      <button id="exportPngBtn" title="Download one PNG image per saved preset">Export layouts as PNG</button>
+      <button id="exportPdfBtn" class="primary">Export presets to PDF</button>
+    </div>
+  </header>
+
+  <main>
+
+    <!-- LEFT SIDEBAR -->
+    <div class="sidebar">
+
+      <div>
+        <div class="section-label">Job Information</div>
+
+        <div class="field">
+          <label>Company logo</label>
+          <div class="logo-upload-row">
+            <label class="upload-btn" for="logoInput">Upload image</label>
+            <input type="file" id="logoInput" accept="image/png,image/jpeg,image/webp" class="visually-hidden">
+            <button id="removeLogoBtn" class="danger-outline" style="display:none;">Remove</button>
+          </div>
+          <div id="logoPreviewWrap" style="display:none;">
+            <img id="logoPreview" alt="Company logo preview">
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Job name</label>
+          <input type="text" id="jobNameInput" placeholder="e.g. Job Name">
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label>Job number</label>
+            <input type="text" id="jobNumberInput" placeholder="e.g. ABC123">
+          </div>
+          <div class="field">
+            <label>Date</label>
+            <input type="date" id="dateInput">
+          </div>
+        </div>
+        <div class="field" style="margin-bottom:0;">
+          <label>Requesting engineer</label>
+          <input type="text" id="engineerInput" placeholder="e.g. Engineer Name">
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div>
+        <div class="section-label">Wall Resolution</div>
+        <div class="mode-switch">
+          <button id="modeDirectBtn" class="active">Direct entry</button>
+          <button id="modeGridBtn">Display grid</button>
+        </div>
+
+        <div id="directPanel">
+          <div class="field-row">
+            <div class="field">
+              <label>Width (px)</label>
+              <input type="number" id="wallWidthInput" min="1" step="1" value="3840">
+            </div>
+            <div class="field">
+              <label>Height (px)</label>
+              <input type="number" id="wallHeightInput" min="1" step="1" value="1080">
+            </div>
+          </div>
+        </div>
+
+        <div id="gridPanel" style="display:none;">
+          <div class="field-row">
+            <div class="field">
+              <label>Columns</label>
+              <input type="number" id="gridColsInput" min="1" step="1" value="4">
+            </div>
+            <div class="field">
+              <label>Rows</label>
+              <input type="number" id="gridRowsInput" min="1" step="1" value="1">
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label>Panel width (px)</label>
+              <input type="number" id="dispWInput" min="1" step="1" value="1920">
+            </div>
+            <div class="field">
+              <label>Panel height (px)</label>
+              <input type="number" id="dispHInput" min="1" step="1" value="1080">
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label>H gap (px)</label>
+              <input type="number" id="gapHInput" min="0" step="1" value="0">
+            </div>
+            <div class="field">
+              <label>V gap (px)</label>
+              <input type="number" id="gapVInput" min="0" step="1" value="0">
+            </div>
+          </div>
+        </div>
+
+        <div class="divider" style="margin:12px 0;"></div>
+
+        <div class="stat-line"><span>Total resolution</span><span id="totalResStat">3840 × 1080</span></div>
+        <div class="stat-line"><span>Aspect ratio</span><span id="totalAspectStat">32:9</span></div>
+      </div>
+
+      <div>
+        <div class="section-label">Canvas</div>
+        <div class="toggle-row">
+          <input type="checkbox" id="snapToggle" checked>
+          <label for="snapToggle" style="margin:0;">Snap to grid</label>
+        </div>
+        <div class="field">
+          <label>Grid size (px)</label>
+          <input type="number" id="gridSizeInput" min="1" step="1" value="10">
+        </div>
+      </div>
+
+      <div style="flex:1;">
+        <div class="section-label">
+          <span>Windows</span>
+          <button id="addWindowBtn" style="padding:4px 10px;font-size:11px;">+ Add</button>
+        </div>
+        <div class="win-list" id="winList"></div>
+      </div>
+
+    </div>
+
+    <!-- CANVAS -->
+    <div class="canvas-wrap">
+      <div class="canvas-frame">
+        <div class="wall-canvas" id="wallCanvas">
+          <div class="tick tl"></div>
+          <div class="tick tr"></div>
+          <div class="tick bl"></div>
+          <div class="tick br"></div>
+        </div>
+        <div class="dim-label dim-w" id="dimWLabel">3840 PX</div>
+        <div class="dim-label dim-h" id="dimHLabel">1080 PX</div>
+      </div>
+      <div class="canvas-caption">Drag a window to reposition it. Drag the corner handle to resize. Use the panel on the right for exact pixel values.</div>
+    </div>
+
+    <!-- RIGHT SIDEBAR -->
+    <div class="sidebar right" id="propsPanel">
+      <div>
+        <div class="section-label">Selected Window</div>
+        <div id="noSelectionHint" class="empty-hint">Select a window on the wall, or add one, to edit its properties here. Shift-click (or Cmd/Ctrl-click) windows to select several, then drag any of them to move the group together.</div>
+        <div id="multiSelectPanel" style="display:none;">
+          <div class="stat-line" style="margin-bottom:10px;"><span id="multiSelectCount">2 windows selected</span></div>
+          <div style="display:flex;gap:8px;margin-bottom:8px;">
+            <button id="duplicateSelectedBtn" style="flex:1;">Duplicate all</button>
+            <button id="deleteSelectedBtn" style="flex:1;border-color:var(--danger);color:var(--danger);">Delete all</button>
+          </div>
+          <div class="empty-hint" style="text-align:left;">Drag any of the selected windows to move them together. Click a window without Shift/Ctrl to go back to editing one at a time.</div>
+        </div>
+        <div id="winProps" style="display:none;">
+
+          <div class="field">
+            <label>Name</label>
+            <input type="text" id="propName">
+          </div>
+
+          <div class="field">
+            <label>Color</label>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <input type="color" id="propColorPicker">
+              <div id="colorSwatchRow" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+            </div>
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label>X (px)</label>
+              <input type="number" id="propX" step="1">
+            </div>
+            <div class="field">
+              <label>Y (px)</label>
+              <input type="number" id="propY" step="1">
+            </div>
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label>Width (px)</label>
+              <input type="number" id="propW" step="1" min="1">
+            </div>
+            <div class="field">
+              <label>Height (px)</label>
+              <input type="number" id="propH" step="1" min="1">
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Aspect lock</label>
+            <select id="propAspect">
+              <option value="free">Free (no lock)</option>
+              <option value="16:9">16:9</option>
+              <option value="4:3">4:3</option>
+              <option value="21:9">21:9</option>
+              <option value="1:1">1:1</option>
+              <option value="9:16">9:16 (portrait)</option>
+            </select>
+          </div>
+
+          <div class="divider" style="margin:14px 0;"></div>
+          <div style="display:flex;gap:8px;">
+            <button id="duplicateWindowBtn" style="flex:1;">Duplicate</button>
+            <button id="deleteWindowBtn" style="flex:1;border-color:var(--danger);color:var(--danger);">Delete</button>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-label">Presets</div>
+        <div class="field-row" style="margin-bottom:10px;">
+          <div class="field" style="margin-bottom:0;">
+            <input type="text" id="presetNameInput" placeholder="Preset name, e.g. Preset 1">
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;">
+          <button id="updatePresetBtn" class="primary" style="width:100%;display:none;">Update preset</button>
+          <button id="saveNewPresetBtn" class="primary" style="width:100%;">Save as new preset</button>
+        </div>
+        <div id="presetList"></div>
+        <div id="presetEmptyHint" class="empty-hint">No presets saved yet. Build a layout, name it above, then save it. Click a saved preset to load and edit it — "Update preset" saves your changes back into it. Saved presets are exported together into one PDF.</div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+(function(){
+
+  /* ---------------- state ---------------- */
+  let wall = { width: 3840, height: 1080 };
+  let windows = [];
+  let presets = [];
+  let selectedIds = new Set(); // supports multi-select (shift/ctrl-click) for group move/delete/duplicate
+  let activePresetId = null;   // the preset currently loaded for editing, if any ("Update preset" targets this)
+  let renamingPresetId = null;
+  let nextWinId = 1;
+  let nextPresetId = 1;
+  let wallMode = 'direct'; // 'direct' | 'grid'
+  let colorCounter = 0;
+
+  const MIN_SIZE = 20;
+
+  // cycled automatically for each new or duplicated window so adjacent
+  // windows are easy to tell apart at a glance, on screen and in the PDF.
+  const WINDOW_COLORS = [
+    '#5ee0c5', '#6fa8ff', '#c792ea', '#ff8fa3', '#ffd166',
+    '#8bd450', '#ff9f6b', '#59c7f0', '#c9a0ff', '#f26d8d'
+  ];
+  function nextColor(){
+    const c = WINDOW_COLORS[colorCounter % WINDOW_COLORS.length];
+    colorCounter++;
+    return c;
+  }
+
+  // job / title-block metadata, applied to every page of the PDF export
+  let jobInfo = {
+    logo: null, logoW: 0, logoH: 0,
+    jobName: '', jobNumber: '', engineer: '', date: ''
+  };
+
+  /* ---------------- element refs ---------------- */
+  const wallCanvas = document.getElementById('wallCanvas');
+  const dimWLabel = document.getElementById('dimWLabel');
+  const dimHLabel = document.getElementById('dimHLabel');
+  const winList = document.getElementById('winList');
+  const noSelectionHint = document.getElementById('noSelectionHint');
+  const winProps = document.getElementById('winProps');
+  const multiSelectPanel = document.getElementById('multiSelectPanel');
+  const multiSelectCount = document.getElementById('multiSelectCount');
+  const presetList = document.getElementById('presetList');
+  const presetEmptyHint = document.getElementById('presetEmptyHint');
+  const presetCount = document.getElementById('presetCount');
+  const presetNameInput = document.getElementById('presetNameInput');
+  const updatePresetBtn = document.getElementById('updatePresetBtn');
+
+  const wallWidthInput = document.getElementById('wallWidthInput');
+  const wallHeightInput = document.getElementById('wallHeightInput');
+  const gridColsInput = document.getElementById('gridColsInput');
+  const gridRowsInput = document.getElementById('gridRowsInput');
+  const dispWInput = document.getElementById('dispWInput');
+  const dispHInput = document.getElementById('dispHInput');
+  const gapHInput = document.getElementById('gapHInput');
+  const gapVInput = document.getElementById('gapVInput');
+  const directPanel = document.getElementById('directPanel');
+  const gridPanel = document.getElementById('gridPanel');
+  const modeDirectBtn = document.getElementById('modeDirectBtn');
+  const modeGridBtn = document.getElementById('modeGridBtn');
+  const totalResStat = document.getElementById('totalResStat');
+  const totalAspectStat = document.getElementById('totalAspectStat');
+
+  const snapToggle = document.getElementById('snapToggle');
+  const gridSizeInput = document.getElementById('gridSizeInput');
+
+  const propName = document.getElementById('propName');
+  const propColorPicker = document.getElementById('propColorPicker');
+  const colorSwatchRow = document.getElementById('colorSwatchRow');
+  const propX = document.getElementById('propX');
+  const propY = document.getElementById('propY');
+  const propW = document.getElementById('propW');
+  const propH = document.getElementById('propH');
+  const propAspect = document.getElementById('propAspect');
+
+  const logoInput = document.getElementById('logoInput');
+  const removeLogoBtn = document.getElementById('removeLogoBtn');
+  const logoPreviewWrap = document.getElementById('logoPreviewWrap');
+  const logoPreview = document.getElementById('logoPreview');
+  const jobNameInput = document.getElementById('jobNameInput');
+  const jobNumberInput = document.getElementById('jobNumberInput');
+  const engineerInput = document.getElementById('engineerInput');
+  const dateInput = document.getElementById('dateInput');
+  const importLayoutInput = document.getElementById('importLayoutInput');
+  const exportLayoutBtn = document.getElementById('exportLayoutBtn');
+
+  /* ---------------- helpers ---------------- */
+  function uid(prefix){ return prefix + '_' + Math.random().toString(36).slice(2,9); }
+
+  function clamp(v, min, max){ return Math.max(min, Math.min(max, v)); }
+
+  function hexToRgb(hex){
+    const clean = (hex || '#5ee0c5').replace('#','');
+    const n = parseInt(clean, 16);
+    return { r: (n>>16)&255, g: (n>>8)&255, b: n&255 };
+  }
+  function rgba(hex, alpha){
+    const { r, g, b } = hexToRgb(hex);
+    return 'rgba(' + r + ',' + g + ',' + b + ',' + alpha + ')';
+  }
+  function lightenRgb(rgb, amt){
+    return {
+      r: Math.round(rgb.r + (255 - rgb.r) * amt),
+      g: Math.round(rgb.g + (255 - rgb.g) * amt),
+      b: Math.round(rgb.b + (255 - rgb.b) * amt)
+    };
+  }
+
+  function snap(v){
+    if(!snapToggle.checked) return Math.round(v);
+    const g = Math.max(1, parseInt(gridSizeInput.value,10) || 1);
+    return Math.round(v/g)*g;
+  }
+
+  function gcd(a,b){ return b===0 ? a : gcd(b, a%b); }
+  function ratioLabel(w,h){
+    if(!w || !h) return '—';
+    const d = gcd(Math.round(w), Math.round(h));
+    if(d===0) return '—';
+    return (Math.round(w)/d) + ':' + (Math.round(h)/d);
+  }
+
+  // sorts names the way a person expects — "Window 2" before "Window 10" —
+  // by comparing embedded numbers numerically instead of character-by-character.
+  function naturalCompare(a, b){
+    const re = /(\d+)|(\D+)/g;
+    const ax = [], bx = [];
+    String(a).replace(re, (_, d, s) => { ax.push([d ? parseInt(d,10) : Infinity, s || '']); return ''; });
+    String(b).replace(re, (_, d, s) => { bx.push([d ? parseInt(d,10) : Infinity, s || '']); return ''; });
+    while(ax.length && bx.length){
+      const an = ax.shift(), bn = bx.shift();
+      const diff = (an[0] - bn[0]) || an[1].localeCompare(bn[1]);
+      if(diff) return diff;
+    }
+    return ax.length - bx.length;
+  }
+  function sortedByName(list){
+    return list.slice().sort((a,b) => naturalCompare(a.name, b.name));
+  }
+
+  function getRatio(win){
+    if(win.aspect === 'free') return null;
+    const parts = win.aspect.split(':').map(Number);
+    if(parts.length===2 && parts[1]>0) return parts[0]/parts[1];
+    return null;
+  }
+
+  function getWindow(id){ return windows.find(w => w.id === id); }
+
+  /* ---------------- wall resolution ---------------- */
+  function recomputeWallFromGrid(){
+    const cols = Math.max(1, parseInt(gridColsInput.value,10) || 1);
+    const rows = Math.max(1, parseInt(gridRowsInput.value,10) || 1);
+    const dw = Math.max(1, parseInt(dispWInput.value,10) || 1);
+    const dh = Math.max(1, parseInt(dispHInput.value,10) || 1);
+    const gh = Math.max(0, parseInt(gapHInput.value,10) || 0);
+    const gv = Math.max(0, parseInt(gapVInput.value,10) || 0);
+    wall.width = cols*dw + (cols-1)*gh;
+    wall.height = rows*dh + (rows-1)*gv;
+  }
+
+  function setWallStatsUI(){
+    totalResStat.textContent = wall.width + ' × ' + wall.height;
+    totalAspectStat.textContent = ratioLabel(wall.width, wall.height);
+  }
+
+  /* ---------------- render ---------------- */
+  const canvasWrap = document.querySelector('.canvas-wrap');
+
+  function computeScale(){
+    // measure the actual space we have to draw in, rather than guessing
+    // sidebar widths — this keeps the wall's proportions correct at any
+    // window size, including the stacked mobile layout.
+    const rect = canvasWrap.getBoundingClientRect();
+    const reserveH = 96; // dim label + caption text below the canvas
+    const availW = Math.max(160, rect.width - 20);
+    const availH = Math.max(160, rect.height - reserveH);
+    return Math.min(availW / wall.width, availH / wall.height, 1);
+  }
+
+  function updateGridBackground(scale){
+    // ties the blueprint grid lines to the actual "Grid size (px)" setting
+    // so the visual grid always matches what dragging/resizing snaps to.
+    const g = Math.max(1, parseInt(gridSizeInput.value, 10) || 10);
+    const minor = Math.max(4, g * scale);
+    const major = minor * 5;
+    wallCanvas.style.backgroundImage =
+      'linear-gradient(var(--grid-line-strong) 1px, transparent 1px),' +
+      'linear-gradient(90deg, var(--grid-line-strong) 1px, transparent 1px),' +
+      'linear-gradient(var(--grid-line) 1px, transparent 1px),' +
+      'linear-gradient(90deg, var(--grid-line) 1px, transparent 1px)';
+    wallCanvas.style.backgroundSize =
+      major + 'px ' + major + 'px, ' + major + 'px ' + major + 'px, ' +
+      minor + 'px ' + minor + 'px, ' + minor + 'px ' + minor + 'px';
+  }
+
+  function render(){
+    setWallStatsUI();
+    const scale = computeScale();
+    const pxW = Math.max(60, wall.width * scale);
+    const pxH = Math.max(60, wall.height * scale);
+    wallCanvas.style.width = pxW + 'px';
+    wallCanvas.style.height = pxH + 'px';
+    updateGridBackground(scale);
+    dimWLabel.textContent = wall.width + ' PX';
+    dimHLabel.textContent = wall.height + ' PX';
+
+    // clear existing window blocks (keep the 4 corner ticks)
+    wallCanvas.querySelectorAll('.win-block').forEach(el => el.remove());
+
+    windows.forEach(win => {
+      const el = document.createElement('div');
+      const isSelected = selectedIds.has(win.id);
+      el.className = 'win-block' + (isSelected ? ' selected' : '');
+      el.style.left = (win.x * scale) + 'px';
+      el.style.top = (win.y * scale) + 'px';
+      el.style.width = (win.w * scale) + 'px';
+      el.style.height = (win.h * scale) + 'px';
+      el.dataset.id = win.id;
+
+      const color = isSelected ? '#f2b84b' : (win.color || '#5ee0c5');
+      el.style.borderColor = color;
+      el.style.background = rgba(color, isSelected ? 0.14 : 0.10);
+
+      const label = document.createElement('div');
+      label.className = 'win-label';
+      label.textContent = win.name;
+      const res = document.createElement('span');
+      res.className = 'res';
+      res.textContent = Math.round(win.w) + '×' + Math.round(win.h);
+      label.appendChild(res);
+      el.appendChild(label);
+
+      ['tl','tr','bl','br'].forEach(pos => {
+        const b = document.createElement('div');
+        b.className = 'bracket ' + pos;
+        b.style.borderColor = color;
+        el.appendChild(b);
+      });
+
+      const handle = document.createElement('div');
+      handle.className = 'resize-handle';
+      handle.style.borderColor = color;
+      if(isSelected) handle.style.background = 'rgba(242,184,75,0.16)';
+      el.appendChild(handle);
+
+      el.addEventListener('pointerdown', (e) => {
+        if(e.target === handle) return; // handled separately
+        e.stopPropagation();
+        if(e.shiftKey || e.ctrlKey || e.metaKey){
+          toggleSelect(win.id);
+          return; // a modifier-click toggles membership; it doesn't start a drag
+        }
+        if(selectedIds.has(win.id) && selectedIds.size > 1){
+          // dragging a window that's part of an active multi-selection moves the whole group
+          startGroupDrag(e, Array.from(selectedIds), scale);
+        } else {
+          selectOnly(win.id);
+          startDrag(e, win, scale);
+        }
+      });
+      handle.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        startResize(e, win, scale);
+      });
+
+      wallCanvas.appendChild(el);
+    });
+
+    renderWinList();
+  }
+
+  /* ---------------- drag / resize ---------------- */
+  function startDrag(e, win, scale){
+    e.preventDefault();
+    const startClientX = e.clientX, startClientY = e.clientY;
+    const startX = win.x, startY = win.y;
+
+    function onMove(ev){
+      const dx = (ev.clientX - startClientX) / scale;
+      const dy = (ev.clientY - startClientY) / scale;
+      let newX = snap(startX + dx);
+      let newY = snap(startY + dy);
+      newX = clamp(newX, 0, Math.max(0, wall.width - win.w));
+      newY = clamp(newY, 0, Math.max(0, wall.height - win.h));
+      win.x = newX; win.y = newY;
+      render();
+      syncPropsFromWindow(win);
+    }
+    function onUp(){
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    }
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  }
+
+  // moves every window in a multi-selection together, snapping the group's
+  // movement as a whole so their positions relative to each other never shift.
+  function startGroupDrag(e, ids, scale){
+    e.preventDefault();
+    const group = ids.map(id => getWindow(id)).filter(Boolean);
+    if(group.length === 0) return;
+    const startPositions = group.map(w => ({ id: w.id, x: w.x, y: w.y, w: w.w, h: w.h }));
+    const startClientX = e.clientX, startClientY = e.clientY;
+
+    function onMove(ev){
+      const dxRaw = (ev.clientX - startClientX) / scale;
+      const dyRaw = (ev.clientY - startClientY) / scale;
+      let dx = snap(dxRaw), dy = snap(dyRaw);
+
+      let minDx = -Infinity, maxDx = Infinity, minDy = -Infinity, maxDy = Infinity;
+      startPositions.forEach(sp => {
+        minDx = Math.max(minDx, -sp.x);
+        maxDx = Math.min(maxDx, wall.width - sp.w - sp.x);
+        minDy = Math.max(minDy, -sp.y);
+        maxDy = Math.min(maxDy, wall.height - sp.h - sp.y);
+      });
+      dx = clamp(dx, minDx, maxDx);
+      dy = clamp(dy, minDy, maxDy);
+
+      startPositions.forEach(sp => {
+        const w = getWindow(sp.id);
+        if(w){ w.x = sp.x + dx; w.y = sp.y + dy; }
+      });
+      render();
+    }
+    function onUp(){
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    }
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  }
+
+  function startResize(e, win, scale){
+    e.preventDefault();
+    selectOnly(win.id);
+    const startClientX = e.clientX, startClientY = e.clientY;
+    const startW = win.w, startH = win.h;
+    const ratio = getRatio(win);
+
+    function onMove(ev){
+      const dx = (ev.clientX - startClientX) / scale;
+      const dy = (ev.clientY - startClientY) / scale;
+      let newW = snap(startW + dx);
+      let newH;
+      if(ratio){
+        newH = Math.round(newW / ratio);
+      } else {
+        newH = snap(startH + dy);
+      }
+      newW = clamp(newW, MIN_SIZE, wall.width - win.x);
+      newH = clamp(newH, MIN_SIZE, wall.height - win.y);
+      win.w = newW; win.h = newH;
+      render();
+      syncPropsFromWindow(win);
+    }
+    function onUp(){
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    }
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  }
+
+  /* ---------------- window list (sidebar) ---------------- */
+  function renderWinList(){
+    winList.innerHTML = '';
+    if(windows.length === 0){
+      const hint = document.createElement('div');
+      hint.className = 'empty-hint';
+      hint.textContent = 'No windows yet. Click "+ Add" to place one on the wall.';
+      winList.appendChild(hint);
+      return;
+    }
+    sortedByName(windows).forEach(win => {
+      const row = document.createElement('div');
+      row.className = 'win-row' + (selectedIds.has(win.id) ? ' selected' : '');
+      row.innerHTML = `
+        <div class="win-row-main">
+          <div class="win-name"><span class="swatch" style="background:${win.color || '#5ee0c5'}"></span>${escapeHtml(win.name)}</div>
+          <div class="win-meta mono">${Math.round(win.w)}×${Math.round(win.h)} @ ${Math.round(win.x)},${Math.round(win.y)}</div>
+        </div>
+      `;
+      const actions = document.createElement('div');
+      actions.className = 'row-actions';
+
+      const dupBtn = document.createElement('button');
+      dupBtn.className = 'dup-btn';
+      dupBtn.textContent = '⧉';
+      dupBtn.title = 'Duplicate window';
+      dupBtn.addEventListener('click', (e) => { e.stopPropagation(); duplicateWindow(win.id); });
+
+      const delBtn = document.createElement('button');
+      delBtn.className = 'danger-outline';
+      delBtn.textContent = '✕';
+      delBtn.title = 'Delete window';
+      delBtn.addEventListener('click', (e) => { e.stopPropagation(); deleteWindows([win.id]); });
+
+      actions.appendChild(dupBtn);
+      actions.appendChild(delBtn);
+      row.appendChild(actions);
+      row.addEventListener('click', (e) => {
+        if(e.shiftKey || e.ctrlKey || e.metaKey) toggleSelect(win.id);
+        else selectOnly(win.id);
+      });
+      winList.appendChild(row);
+    });
+  }
+
+  function escapeHtml(str){
+    const d = document.createElement('div');
+    d.textContent = str;
+    return d.innerHTML;
+  }
+
+  /* ---------------- selection & properties panel ---------------- */
+  function selectOnly(id){
+    selectedIds = new Set([id]);
+    refreshSelectionUI();
+  }
+
+  function toggleSelect(id){
+    if(selectedIds.has(id)) selectedIds.delete(id);
+    else selectedIds.add(id);
+    refreshSelectionUI();
+  }
+
+  function clearSelection(){
+    selectedIds = new Set();
+    refreshSelectionUI();
+  }
+
+  function refreshSelectionUI(){
+    // prune any ids that no longer exist (e.g. after a delete)
+    selectedIds = new Set(Array.from(selectedIds).filter(id => getWindow(id)));
+
+    if(selectedIds.size === 1){
+      const win = getWindow(Array.from(selectedIds)[0]);
+      noSelectionHint.style.display = 'none';
+      winProps.style.display = 'block';
+      multiSelectPanel.style.display = 'none';
+      syncPropsFromWindow(win);
+    } else if(selectedIds.size > 1){
+      noSelectionHint.style.display = 'none';
+      winProps.style.display = 'none';
+      multiSelectPanel.style.display = 'block';
+      multiSelectCount.textContent = selectedIds.size + ' windows selected';
+    } else {
+      noSelectionHint.style.display = 'block';
+      winProps.style.display = 'none';
+      multiSelectPanel.style.display = 'none';
+    }
+    render();
+  }
+
+  function syncPropsFromWindow(win){
+    propName.value = win.name;
+    propColorPicker.value = win.color || '#5ee0c5';
+    updateActiveSwatch(win.color);
+    propX.value = Math.round(win.x);
+    propY.value = Math.round(win.y);
+    propW.value = Math.round(win.w);
+    propH.value = Math.round(win.h);
+    propAspect.value = win.aspect;
+  }
+
+  function buildColorSwatchRow(){
+    colorSwatchRow.innerHTML = '';
+    WINDOW_COLORS.forEach(color => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'swatch-btn';
+      b.style.background = color;
+      b.title = color;
+      b.addEventListener('click', () => withSelected(win => {
+        win.color = color;
+        propColorPicker.value = color;
+        updateActiveSwatch(color);
+      }));
+      colorSwatchRow.appendChild(b);
+    });
+  }
+
+  function updateActiveSwatch(color){
+    colorSwatchRow.querySelectorAll('.swatch-btn').forEach(b => {
+      b.classList.toggle('active', b.style.background === hexToRgbCss(color));
+    });
+  }
+
+  // browsers normalize inline background colors to rgb(); compare on equal footing
+  function hexToRgbCss(hex){
+    const { r, g, b } = hexToRgb(hex);
+    return 'rgb(' + r + ', ' + g + ', ' + b + ')';
+  }
+
+  function withSelected(fn){
+    if(selectedIds.size !== 1) return;
+    const win = getWindow(Array.from(selectedIds)[0]);
+    if(!win) return;
+    fn(win);
+    render();
+  }
+
+  propName.addEventListener('input', () => withSelected(win => { win.name = propName.value || 'Window'; }));
+
+  propColorPicker.addEventListener('input', () => withSelected(win => {
+    win.color = propColorPicker.value;
+    updateActiveSwatch(win.color);
+  }));
+
+  propX.addEventListener('change', () => withSelected(win => {
+    win.x = clamp(parseInt(propX.value,10)||0, 0, Math.max(0, wall.width - win.w));
+  }));
+  propY.addEventListener('change', () => withSelected(win => {
+    win.y = clamp(parseInt(propY.value,10)||0, 0, Math.max(0, wall.height - win.h));
+  }));
+
+  propW.addEventListener('change', () => withSelected(win => {
+    let newW = clamp(parseInt(propW.value,10)||MIN_SIZE, MIN_SIZE, wall.width - win.x);
+    win.w = newW;
+    const ratio = getRatio(win);
+    if(ratio){ win.h = clamp(Math.round(newW/ratio), MIN_SIZE, wall.height - win.y); }
+    syncPropsFromWindow(win);
+  }));
+  propH.addEventListener('change', () => withSelected(win => {
+    let newH = clamp(parseInt(propH.value,10)||MIN_SIZE, MIN_SIZE, wall.height - win.y);
+    win.h = newH;
+    const ratio = getRatio(win);
+    if(ratio){ win.w = clamp(Math.round(newH*ratio), MIN_SIZE, wall.width - win.x); }
+    syncPropsFromWindow(win);
+  }));
+
+  propAspect.addEventListener('change', () => withSelected(win => {
+    win.aspect = propAspect.value;
+    const ratio = getRatio(win);
+    if(ratio){ win.h = clamp(Math.round(win.w/ratio), MIN_SIZE, wall.height - win.y); }
+    syncPropsFromWindow(win);
+  }));
+
+  document.getElementById('duplicateWindowBtn').addEventListener('click', () => {
+    if(selectedIds.size === 1) duplicateWindow(Array.from(selectedIds)[0]);
+  });
+
+  document.getElementById('deleteWindowBtn').addEventListener('click', () => {
+    if(selectedIds.size === 1) deleteWindows(Array.from(selectedIds));
+  });
+
+  document.getElementById('duplicateSelectedBtn').addEventListener('click', () => {
+    duplicateWindows(Array.from(selectedIds));
+  });
+
+  document.getElementById('deleteSelectedBtn').addEventListener('click', () => {
+    deleteWindows(Array.from(selectedIds));
+  });
+
+  // Delete/Backspace removes the current selection, as long as focus isn't
+  // in a text field (so Backspace still works normally while typing).
+  window.addEventListener('keydown', (e) => {
+    if(e.key !== 'Delete' && e.key !== 'Backspace') return;
+    const tag = document.activeElement && document.activeElement.tagName;
+    if(tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+    if(selectedIds.size === 0) return;
+    e.preventDefault();
+    deleteWindows(Array.from(selectedIds));
+  });
+
+  function deleteWindows(ids){
+    const idSet = new Set(ids);
+    windows = windows.filter(w => !idSet.has(w.id));
+    selectedIds = new Set(Array.from(selectedIds).filter(id => !idSet.has(id)));
+    refreshSelectionUI();
+  }
+
+  /* ---------------- add / duplicate window ---------------- */
+  document.getElementById('addWindowBtn').addEventListener('click', () => {
+    const n = windows.length + 1;
+    const w = Math.min(wall.width, Math.round(wall.width * 0.28));
+    const h = Math.min(wall.height, Math.round(wall.height * 0.28));
+    const win = {
+      id: uid('win'),
+      name: 'Window ' + n,
+      x: 0, y: 0,
+      w: Math.max(MIN_SIZE, w),
+      h: Math.max(MIN_SIZE, h),
+      aspect: 'free',
+      color: nextColor()
+    };
+    windows.push(win);
+    selectOnly(win.id);
+  });
+
+  function duplicateWindow(id){
+    const win = getWindow(id);
+    if(!win) return;
+    const offset = Math.max(10, Math.round(Math.min(wall.width, wall.height) * 0.03));
+    const copy = { ...win, id: uid('win'), name: win.name + ' copy', color: nextColor() };
+    copy.x = clamp(win.x + offset, 0, Math.max(0, wall.width - copy.w));
+    copy.y = clamp(win.y + offset, 0, Math.max(0, wall.height - copy.h));
+    windows.push(copy);
+    selectOnly(copy.id);
+  }
+
+  function duplicateWindows(ids){
+    const offset = Math.max(10, Math.round(Math.min(wall.width, wall.height) * 0.03));
+    const newIds = [];
+    ids.forEach(id => {
+      const win = getWindow(id);
+      if(!win) return;
+      const copy = { ...win, id: uid('win'), name: win.name + ' copy', color: nextColor() };
+      copy.x = clamp(win.x + offset, 0, Math.max(0, wall.width - copy.w));
+      copy.y = clamp(win.y + offset, 0, Math.max(0, wall.height - copy.h));
+      windows.push(copy);
+      newIds.push(copy.id);
+    });
+    selectedIds = new Set(newIds);
+    refreshSelectionUI();
+  }
+
+  /* ---------------- wall setup wiring ---------------- */
+  function onWallChanged(){
+    // re-clamp all windows to new wall bounds
+    windows.forEach(win => {
+      win.w = Math.min(win.w, wall.width);
+      win.h = Math.min(win.h, wall.height);
+      win.x = clamp(win.x, 0, Math.max(0, wall.width - win.w));
+      win.y = clamp(win.y, 0, Math.max(0, wall.height - win.h));
+    });
+    render();
+    if(selectedIds.size === 1){
+      const win = getWindow(Array.from(selectedIds)[0]);
+      if(win) syncPropsFromWindow(win);
+    }
+  }
+
+  [wallWidthInput, wallHeightInput].forEach(inp => {
+    inp.addEventListener('change', () => {
+      wall.width = Math.max(1, parseInt(wallWidthInput.value,10) || wall.width);
+      wall.height = Math.max(1, parseInt(wallHeightInput.value,10) || wall.height);
+      onWallChanged();
+    });
+  });
+
+  [gridColsInput, gridRowsInput, dispWInput, dispHInput, gapHInput, gapVInput].forEach(inp => {
+    inp.addEventListener('change', () => {
+      recomputeWallFromGrid();
+      onWallChanged();
+    });
+  });
+
+  modeDirectBtn.addEventListener('click', () => {
+    wallMode = 'direct';
+    modeDirectBtn.classList.add('active');
+    modeGridBtn.classList.remove('active');
+    directPanel.style.display = 'block';
+    gridPanel.style.display = 'none';
+    wall.width = Math.max(1, parseInt(wallWidthInput.value,10) || wall.width);
+    wall.height = Math.max(1, parseInt(wallHeightInput.value,10) || wall.height);
+    onWallChanged();
+  });
+
+  modeGridBtn.addEventListener('click', () => {
+    wallMode = 'grid';
+    modeGridBtn.classList.add('active');
+    modeDirectBtn.classList.remove('active');
+    gridPanel.style.display = 'block';
+    directPanel.style.display = 'none';
+    recomputeWallFromGrid();
+    onWallChanged();
+  });
+
+  snapToggle.addEventListener('change', () => render());
+  gridSizeInput.addEventListener('input', () => render());
+
+  /* ---------------- presets ---------------- */
+  function deepCloneLayout(){
+    return {
+      wall: { width: wall.width, height: wall.height },
+      windows: windows.map(w => ({ ...w }))
+    };
+  }
+
+  function renderPresetList(){
+    presetList.innerHTML = '';
+    presetEmptyHint.style.display = presets.length === 0 ? 'block' : 'none';
+    presetCount.textContent = presets.length > 0
+      ? presets.length + ' preset' + (presets.length===1?'':'s') + ' saved'
+      : '';
+
+    presets.forEach(preset => {
+      const row = document.createElement('div');
+      row.className = 'preset-row' + (preset.id === activePresetId ? ' active' : '');
+
+      const info = document.createElement('div');
+      info.style.flex = '1';
+      info.style.minWidth = '0';
+
+      if(preset.id === renamingPresetId){
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.value = preset.name;
+        input.className = 'preset-rename-input';
+        input.addEventListener('click', (e) => e.stopPropagation());
+        input.addEventListener('keydown', (e) => {
+          if(e.key === 'Enter'){ e.preventDefault(); commitRename(preset, input.value); }
+          else if(e.key === 'Escape'){ renamingPresetId = null; renderPresetList(); }
+        });
+        input.addEventListener('blur', () => commitRename(preset, input.value));
+        info.appendChild(input);
+      } else {
+        const nameDiv = document.createElement('div');
+        nameDiv.className = 'preset-name';
+        nameDiv.textContent = preset.name;
+        const metaDiv = document.createElement('div');
+        metaDiv.className = 'preset-meta mono';
+        metaDiv.textContent = preset.wall.width + '×' + preset.wall.height + ' · ' + preset.windows.length + ' window' + (preset.windows.length===1?'':'s');
+        info.appendChild(nameDiv);
+        info.appendChild(metaDiv);
+      }
+      row.appendChild(info);
+
+      const actions = document.createElement('div');
+      actions.className = 'preset-actions';
+
+      const renameBtn = document.createElement('button');
+      renameBtn.className = 'dup-btn';
+      renameBtn.textContent = '✎';
+      renameBtn.title = 'Rename preset';
+      renameBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        renamingPresetId = preset.id;
+        renderPresetList();
+      });
+
+      const dupBtn = document.createElement('button');
+      dupBtn.className = 'dup-btn';
+      dupBtn.textContent = '⧉';
+      dupBtn.title = 'Duplicate preset';
+      dupBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        duplicatePreset(preset.id);
+      });
+
+      const pngBtn = document.createElement('button');
+      pngBtn.className = 'dup-btn';
+      pngBtn.textContent = 'PNG';
+      pngBtn.title = 'Export this layout as a PNG image';
+      pngBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        exportPresetPng(preset);
+      });
+
+      const delBtn = document.createElement('button');
+      delBtn.className = 'danger-outline';
+      delBtn.textContent = '✕';
+      delBtn.title = 'Delete preset';
+      delBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        presets = presets.filter(p => p.id !== preset.id);
+        if(activePresetId === preset.id){ activePresetId = null; presetNameInput.value = ''; }
+        if(renamingPresetId === preset.id) renamingPresetId = null;
+        renderPresetList();
+      });
+
+      actions.appendChild(renameBtn);
+      actions.appendChild(dupBtn);
+      actions.appendChild(pngBtn);
+      actions.appendChild(delBtn);
+      row.appendChild(actions);
+      row.addEventListener('click', () => { if(preset.id !== renamingPresetId) loadPreset(preset.id); });
+      presetList.appendChild(row);
+    });
+
+    refreshPresetSaveButtons();
+  }
+
+  function commitRename(preset, value){
+    const trimmed = (value || '').trim();
+    preset.name = trimmed || preset.name;
+    renamingPresetId = null;
+    renderPresetList();
+  }
+
+  function refreshPresetSaveButtons(){
+    const active = activePresetId ? presets.find(p => p.id === activePresetId) : null;
+    if(active){
+      updatePresetBtn.style.display = 'block';
+      const label = active.name.length > 20 ? active.name.slice(0,20) + '…' : active.name;
+      updatePresetBtn.textContent = 'Update "' + label + '"';
+    } else {
+      updatePresetBtn.style.display = 'none';
+    }
+  }
+
+  function duplicatePreset(id){
+    const preset = presets.find(p => p.id === id);
+    if(!preset) return;
+    const copy = {
+      id: uid('preset'),
+      name: preset.name + ' copy',
+      wall: { ...preset.wall },
+      windows: preset.windows.map(w => ({ ...w }))
+    };
+    presets.push(copy);
+    renderPresetList();
+  }
+
+  function loadPreset(id){
+    const preset = presets.find(p => p.id === id);
+    if(!preset) return;
+    wall = { width: preset.wall.width, height: preset.wall.height };
+    windows = preset.windows.map(w => ({ ...w }));
+    activePresetId = id;
+    presetNameInput.value = preset.name;
+    selectedIds = new Set();
+    wallWidthInput.value = wall.width;
+    wallHeightInput.value = wall.height;
+    winProps.style.display = 'none';
+    multiSelectPanel.style.display = 'none';
+    noSelectionHint.style.display = 'block';
+    render();
+    renderPresetList();
+  }
+
+  document.getElementById('updatePresetBtn').addEventListener('click', () => {
+    const active = presets.find(p => p.id === activePresetId);
+    if(!active) return;
+    const nameVal = (presetNameInput.value || '').trim();
+    if(nameVal) active.name = nameVal;
+    const clone = deepCloneLayout();
+    active.wall = clone.wall;
+    active.windows = clone.windows;
+    renderPresetList();
+  });
+
+  document.getElementById('saveNewPresetBtn').addEventListener('click', () => {
+    const name = (presetNameInput.value || '').trim();
+    if(!name){
+      alert('Give this preset a name first.');
+      presetNameInput.focus();
+      return;
+    }
+    if(windows.length === 0){
+      alert('Add at least one window before saving a preset.');
+      return;
+    }
+    const clone = deepCloneLayout();
+    const newPreset = { id: uid('preset'), name, wall: clone.wall, windows: clone.windows };
+    presets.push(newPreset);
+    activePresetId = newPreset.id;
+    renderPresetList();
+  });
+
+  /* ---------------- PDF export ---------------- */
+  document.getElementById('exportPdfBtn').addEventListener('click', () => {
+    if(presets.length === 0){
+      alert('Save at least one preset before exporting to PDF.');
+      return;
+    }
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ unit: 'pt', format: 'letter' });
+
+    presets.forEach((preset, idx) => {
+      if(idx > 0) doc.addPage();
+      drawPresetPage(doc, preset, idx + 1);
+    });
+
+    doc.save('video-wall-layouts.pdf');
+  });
+
+  function getImageFormat(dataUrl){
+    const m = /^data:image\/(png|jpe?g|webp)/i.exec(dataUrl || '');
+    if(!m) return 'PNG';
+    const t = m[1].toLowerCase();
+    return t === 'jpg' ? 'JPEG' : t.toUpperCase();
+  }
+
+  function formatDateForDisplay(iso){
+    if(!iso) return '';
+    const parts = iso.split('-').map(Number);
+    if(parts.length !== 3 || !parts[0]) return iso;
+    const dt = new Date(parts[0], parts[1]-1, parts[2]);
+    return dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  }
+
+  // title-block header drawn at the top of every PDF page; returns the y
+  // position where the rest of the page content should start.
+  function drawJobHeader(doc){
+    const pageW = 612;
+    const marginX = 56;
+    let textStartX = marginX;
+
+    if(jobInfo.logo){
+      // sized generously and height-first, since many company logos stack an
+      // icon above a wordmark (closer to square than the old wide sliver box
+      // allowed for) — a taller box keeps stacked logos legible instead of
+      // shrinking them down to a few points tall.
+      const boxW = 100, boxH = 42;
+      const ratio = (jobInfo.logoW && jobInfo.logoH) ? jobInfo.logoW / jobInfo.logoH : 1;
+      let w = boxW, h = w / ratio;
+      if(h > boxH){ h = boxH; w = h * ratio; }
+      try { doc.addImage(jobInfo.logo, getImageFormat(jobInfo.logo), marginX, 18, w, h); } catch(e){ /* ignore unreadable image */ }
+      textStartX = marginX + boxW + 16;
+    }
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.setTextColor(20,24,28);
+    doc.text(jobInfo.jobName || 'Untitled Job', textStartX, 34);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(110,116,122);
+    const metaBits = [];
+    if(jobInfo.jobNumber) metaBits.push('Job # ' + jobInfo.jobNumber);
+    if(jobInfo.engineer) metaBits.push('Requested by ' + jobInfo.engineer);
+    doc.text(metaBits.join('   ·   '), textStartX, 46);
+
+    const dateText = formatDateForDisplay(jobInfo.date);
+    if(dateText){
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.5);
+      doc.setTextColor(110,116,122);
+      doc.text(dateText, pageW - marginX, 34, { align: 'right' });
+    }
+
+    doc.setDrawColor(205,210,215);
+    doc.setLineWidth(0.75);
+    doc.line(marginX, 66, pageW - marginX, 66);
+
+    return 66;
+  }
+
+  function drawPresetPage(doc, preset, pageNum){
+    const pageW = 612, pageH = 792;
+    const marginX = 56;
+    let y = drawJobHeader(doc) + 28;
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(17);
+    doc.setTextColor(20,24,28);
+    doc.text(preset.name, marginX, y);
+    y += 20;
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10.5);
+    doc.setTextColor(100,108,116);
+    doc.text('Wall resolution: ' + preset.wall.width + ' × ' + preset.wall.height + ' px   ·   Aspect ' + ratioLabel(preset.wall.width, preset.wall.height) + '   ·   ' + preset.windows.length + ' window' + (preset.windows.length===1?'':'s'), marginX, y);
+    y += 8;
+    doc.setDrawColor(220,224,228);
+    doc.setLineWidth(0.75);
+    doc.line(marginX, y+8, pageW - marginX, y+8);
+    y += 30;
+
+    // diagram
+    const diagX = marginX, diagY = y;
+    const diagMaxW = pageW - marginX*2;
+    const diagMaxH = 200;
+    const scale = Math.min(diagMaxW / preset.wall.width, diagMaxH / preset.wall.height);
+    const diagW = preset.wall.width * scale;
+    const diagH = preset.wall.height * scale;
+    const offsetX = diagX + (diagMaxW - diagW)/2;
+    const offsetY = diagY;
+
+    doc.setDrawColor(60,66,72);
+    doc.setLineWidth(1);
+    doc.rect(offsetX, offsetY, diagW, diagH);
+
+    preset.windows.forEach(win => {
+      const wx = offsetX + win.x*scale;
+      const wy = offsetY + win.y*scale;
+      const ww = Math.max(1, win.w*scale);
+      const wh = Math.max(1, win.h*scale);
+      const rgb = hexToRgb(win.color || '#5ee0c5');
+      const fill = lightenRgb(rgb, 0.82);
+      doc.setFillColor(fill.r, fill.g, fill.b);
+      doc.setDrawColor(rgb.r, rgb.g, rgb.b);
+      doc.setLineWidth(0.75);
+      doc.rect(wx, wy, ww, wh, 'FD');
+
+      doc.setTextColor(30,34,38);
+      doc.setFont('helvetica','bold');
+      doc.setFontSize(8.5);
+      const label = win.name;
+      const clippedLabel = doc.getTextWidth(label) > ww - 6 && ww > 20 ? label : label;
+      if(ww > 22 && wh > 14){
+        doc.text(clippedLabel, wx + 4, wy + 11, { maxWidth: Math.max(10, ww-8) });
+      }
+    });
+
+    y = offsetY + diagH + 34;
+
+    // table
+    const cols = [
+      { label: 'Window', x: marginX, w: 220 },
+      { label: 'Position (X, Y)', x: marginX + 220, w: 160 },
+      { label: 'Size (W × H)', x: marginX + 380, w: 120 }
+    ];
+
+    doc.setFont('helvetica','bold');
+    doc.setFontSize(9.5);
+    doc.setTextColor(90,96,102);
+    cols.forEach(c => doc.text(c.label.toUpperCase(), c.x, y));
+    y += 6;
+    doc.setDrawColor(210,214,218);
+    doc.setLineWidth(0.5);
+    doc.line(marginX, y, pageW - marginX, y);
+    y += 14;
+
+    doc.setFont('helvetica','normal');
+    doc.setFontSize(10);
+    doc.setTextColor(30,34,38);
+
+    sortedByName(preset.windows).forEach(win => {
+      if(y > pageH - 60){
+        doc.addPage();
+        y = drawJobHeader(doc) + 28;
+      }
+      doc.text(win.name, cols[0].x, y, { maxWidth: cols[0].w - 6 });
+      doc.text(Math.round(win.x) + ', ' + Math.round(win.y), cols[1].x, y);
+      doc.text(Math.round(win.w) + ' × ' + Math.round(win.h), cols[2].x, y);
+      y += 18;
+    });
+
+    doc.setFontSize(8);
+    doc.setTextColor(160,166,172);
+    doc.text('Page ' + pageNum + ' of ' + presets.length + '   ·   Generated by Video Wall Layout Designer', marginX, pageH - 30);
+  }
+
+  /* ---------------- PNG export (diagram only, transparent background) ---------------- */
+  // exports just the wall diagram at the wall's native pixel resolution with
+  // a transparent backdrop, so it can be dropped straight into another UI.
+  function buildPresetDiagramCanvas(preset){
+    const w = Math.max(1, Math.round(preset.wall.width));
+    const h = Math.max(1, Math.round(preset.wall.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    // canvas is transparent by default — no background fill
+
+    preset.windows.forEach(win => {
+      const wx = win.x, wy = win.y;
+      const ww = Math.max(1, win.w), wh = Math.max(1, win.h);
+      const rgb = hexToRgb(win.color || '#5ee0c5');
+      const fill = lightenRgb(rgb, 0.82);
+
+      ctx.fillStyle = 'rgb(' + fill.r + ',' + fill.g + ',' + fill.b + ')';
+      ctx.fillRect(wx, wy, ww, wh);
+
+      ctx.strokeStyle = 'rgb(' + rgb.r + ',' + rgb.g + ',' + rgb.b + ')';
+      ctx.lineWidth = clamp(Math.round(Math.min(ww, wh) * 0.01), 2, 6);
+      ctx.strokeRect(wx, wy, ww, wh);
+
+      const fontSize = clamp(Math.round(wh * 0.09), 16, 64);
+      const pad = Math.round(fontSize * 0.55);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(wx, wy, ww, wh);
+      ctx.clip();
+      ctx.fillStyle = '#1c2126';
+      ctx.font = 'bold ' + fontSize + 'px Helvetica, Arial, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillText(win.name, wx + pad, wy + pad + fontSize * 0.72);
+      ctx.restore();
+    });
+
+    return canvas;
+  }
+
+  function downloadCanvasAsPng(canvas, filename){
+    canvas.toBlob((blob) => {
+      if(!blob) return;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }, 'image/png');
+  }
+
+  function sanitizeFilename(name){
+    return (name || 'layout').trim().replace(/[^\w\-]+/g, '_').replace(/^_+|_+$/g, '') || 'layout';
+  }
+
+  function exportPresetPng(preset){
+    const canvas = buildPresetDiagramCanvas(preset);
+    const base = sanitizeFilename(jobInfo.jobName) + '-' + sanitizeFilename(preset.name);
+    downloadCanvasAsPng(canvas, base + '.png');
+  }
+
+  function exportAllPresetsPng(){
+    if(presets.length === 0){
+      alert('Save at least one preset before exporting images.');
+      return;
+    }
+    presets.forEach((preset, i) => {
+      // small stagger so browsers don't treat rapid sequential downloads as spam
+      setTimeout(() => {
+        const canvas = buildPresetDiagramCanvas(preset);
+        const base = sanitizeFilename(jobInfo.jobName) + '-' + sanitizeFilename(preset.name);
+        downloadCanvasAsPng(canvas, base + '.png');
+      }, i * 180);
+    });
+  }
+
+  document.getElementById('exportPngBtn').addEventListener('click', exportAllPresetsPng);
+
+
+  /* ---------------- misc ---------------- */
+  document.body.addEventListener('click', (e) => {
+    if(e.target === wallCanvas || e.target.closest('#wallCanvas') === wallCanvas && !e.target.closest('.win-block')){
+      if(e.target.classList && e.target.classList.contains('wall-canvas')){
+        // clicked empty wall area: keep selection as-is (no deselect to avoid accidental loss)
+      }
+    }
+  });
+
+  window.addEventListener('resize', () => render());
+  if(window.ResizeObserver){
+    new ResizeObserver(() => render()).observe(canvasWrap);
+  }
+
+  /* ---------------- job information ---------------- */
+  function todayISO(){
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+  }
+
+  jobNameInput.addEventListener('input', () => { jobInfo.jobName = jobNameInput.value; });
+  jobNumberInput.addEventListener('input', () => { jobInfo.jobNumber = jobNumberInput.value; });
+  engineerInput.addEventListener('input', () => { jobInfo.engineer = engineerInput.value; });
+  dateInput.addEventListener('input', () => { jobInfo.date = dateInput.value; });
+
+  logoInput.addEventListener('change', (e) => {
+    const file = e.target.files && e.target.files[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const dataUrl = ev.target.result;
+      const img = new Image();
+      img.onload = () => {
+        jobInfo.logo = dataUrl;
+        jobInfo.logoW = img.naturalWidth;
+        jobInfo.logoH = img.naturalHeight;
+        logoPreview.src = dataUrl;
+        logoPreviewWrap.style.display = 'flex';
+        removeLogoBtn.style.display = 'inline-block';
+      };
+      img.onerror = () => alert('Could not read that image file.');
+      img.src = dataUrl;
+    };
+    reader.readAsDataURL(file);
+  });
+
+  removeLogoBtn.addEventListener('click', () => {
+    jobInfo.logo = null;
+    jobInfo.logoW = 0;
+    jobInfo.logoH = 0;
+    logoInput.value = '';
+    logoPreview.src = '';
+    logoPreviewWrap.style.display = 'none';
+    removeLogoBtn.style.display = 'none';
+  });
+
+  /* ---------------- export / import layout file ---------------- */
+  // this is a full project save/load (job info + wall + windows + presets),
+  // separate from the PDF — the PDF is for presenting, this is for reopening
+  // and continuing to edit later, or handing the working file to a colleague.
+  function exportLayoutFile(){
+    const data = {
+      fileType: 'video-wall-layout',
+      version: 1,
+      jobInfo: jobInfo,
+      wall: wall,
+      windows: windows,
+      presets: presets,
+      colorCounter: colorCounter
+    };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const base = (jobInfo.jobName || 'video-wall-layout').trim().replace(/[^\w\-]+/g, '_').replace(/^_+|_+$/g, '') || 'video-wall-layout';
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = base + '.vwlayout.json';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  function applyImportedLayout(data){
+    if(!data || typeof data !== 'object' || !Array.isArray(data.windows) || !data.wall){
+      alert('That file doesn\'t look like a video wall layout file.');
+      return;
+    }
+
+    jobInfo = Object.assign(
+      { logo: null, logoW: 0, logoH: 0, jobName: '', jobNumber: '', engineer: '', date: todayISO() },
+      data.jobInfo || {}
+    );
+    wall = { width: Math.max(1, data.wall.width || 1920), height: Math.max(1, data.wall.height || 1080) };
+    windows = data.windows.map(w => ({ ...w }));
+    presets = Array.isArray(data.presets)
+      ? data.presets.map(p => ({ id: p.id || uid('preset'), name: p.name || 'Preset', wall: { ...p.wall }, windows: (p.windows||[]).map(w => ({...w})) }))
+      : [];
+    colorCounter = typeof data.colorCounter === 'number' ? data.colorCounter : colorCounter;
+    selectedIds = new Set();
+    activePresetId = null;
+    renamingPresetId = null;
+
+    // reflect restored state into the form fields
+    jobNameInput.value = jobInfo.jobName;
+    jobNumberInput.value = jobInfo.jobNumber;
+    engineerInput.value = jobInfo.engineer;
+    dateInput.value = jobInfo.date || todayISO();
+    if(jobInfo.logo){
+      logoPreview.src = jobInfo.logo;
+      logoPreviewWrap.style.display = 'flex';
+      removeLogoBtn.style.display = 'inline-block';
+    } else {
+      logoPreview.src = '';
+      logoPreviewWrap.style.display = 'none';
+      removeLogoBtn.style.display = 'none';
+    }
+    wallMode = 'direct';
+    modeDirectBtn.classList.add('active');
+    modeGridBtn.classList.remove('active');
+    directPanel.style.display = 'block';
+    gridPanel.style.display = 'none';
+    wallWidthInput.value = wall.width;
+    wallHeightInput.value = wall.height;
+    presetNameInput.value = '';
+
+    winProps.style.display = 'none';
+    multiSelectPanel.style.display = 'none';
+    noSelectionHint.style.display = 'block';
+    render();
+    renderPresetList();
+  }
+
+  exportLayoutBtn.addEventListener('click', exportLayoutFile);
+
+  importLayoutInput.addEventListener('change', (e) => {
+    const file = e.target.files && e.target.files[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try{
+        const data = JSON.parse(ev.target.result);
+        applyImportedLayout(data);
+      } catch(err){
+        alert('That file could not be read. Make sure it\'s a .json layout file exported from this tool.');
+      }
+    };
+    reader.readAsText(file);
+    importLayoutInput.value = '';
+  });
+
+  /* ---------------- init ---------------- */
+  function init(){
+    setWallStatsUI();
+    buildColorSwatchRow();
+    dateInput.value = todayISO();
+    jobInfo.date = dateInput.value;
+    render();
+    renderPresetList();
+  }
+
+  init();
+
+})();
+</script>
+
+</body>
+</html>
